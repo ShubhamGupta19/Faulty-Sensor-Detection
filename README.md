@@ -1,127 +1,107 @@
-# Sensor-Fault-Detection
+# Truck air pressure fault detection
 
-### Problem Statement
-The Air Pressure System (APS) is a critical component of a heavy-duty vehicle that uses compressed air to force a piston to provide pressure to the brake pads, slowing the vehicle down. The benefits of using an APS instead of a hydraulic system are the easy availability and long-term sustainability of natural air.
+![Model](https://img.shields.io/badge/XGBoost-1.6.2-185C9E) ![API](https://img.shields.io/badge/FastAPI-0.78-097266) ![Source](https://img.shields.io/badge/Source-MongoDB-176442) ![Storage](https://img.shields.io/badge/Artifacts-S3-91410D)
 
-This is a Binary Classification problem, in which the affirmative class indicates that the failure was caused by a certain component of the APS, while the negative class
-indicates that the failure was caused by something else.
+[Example](#try-the-example) · [Architecture](#from-sensor-readings-to-predictions) · [Setup](#run-the-api-locally) · [Trade-offs](#trade-offs)
 
-### Solution Proposed 
-In this project, the system in focus is the Air Pressure system (APS) which generates pressurized air that are utilized in various functions in a truck, such as braking and gear changes. The datasets positive class corresponds to component failures for a specific component of the APS system. The negative class corresponds to trucks with failures for components not related to the APS system.
+## Project overview
 
-The problem is to reduce the cost due to unnecessary repairs. So it is required to minimize the false predictions.
-## Tech Stack Used
-1. Python 
-2. FastAPI 
-3. Machine learning algorithms
-4. Docker
-5. MongoDB
+**Did a truck fail because of its air pressure system (APS)?** The classifier separates APS-related failures (`pos`) from failures with other causes (`neg`). The training pipeline learns from labeled sensor readings. The FastAPI service scores new CSV rows using a saved model.
 
-## Infrastructure Required.
+[Training pipeline](sensor/pipeline/training_pipeline.py) · [Sensor schema](config/schema.yaml) · [API](main.py)
 
-1. AWS S3
-2. AWS EC2
-3. AWS ECR
-4. Git Actions
-5. Terraform
+## Results and demonstration
 
-## How to run?
-Before we run the project, make sure that you are having MongoDB in your local system, with Compass since we are using MongoDB for data storage. You also need AWS account to access the service like S3, ECR and EC2 instances.
+### Try the example
 
-## Data Collections
-![image](https://user-images.githubusercontent.com/57321948/193536736-5ccff349-d1fb-486e-b920-02ad7974d089.png)
+Score a CSV that follows the linked sensor schema. Expect one prediction per input row in the HTML result table.
 
+### Reading the results
 
-## Project Archietecture
-![image](https://user-images.githubusercontent.com/57321948/193536768-ae704adc-32d9-4c6c-b234-79c152f756c5.png)
+A false positive flags an unrelated fault for APS inspection. A false negative misses an APS fault. Review per-class recall and false positives alongside F1 when comparing runs. Recompute older scores on the untouched test split before comparing them with this version.
 
+## System architecture
 
-## Deployment Archietecture
-![image](https://user-images.githubusercontent.com/57321948/193536973-4530fe7d-5509-4609-bfd2-cd702fc82423.png)
+#### From sensor readings to predictions
 
+```mermaid
+flowchart TD
+    A[MongoDB readings] --> B[Split and validate]
+    B --> C[Fit preprocessing on training data]
+    C --> D[Resample training rows only]
+    D --> E[Train XGBoost]
+    B --> F[Held-out rows]
+    E --> G{Model accepted?}
+    F --> G
+    G -->|Yes| H[Save preprocessor and model]
+    G -->|No| I[Keep existing model]
+    H --> J[Sync artifacts to S3]
+    H --> K[Local model]
+    L[CSV upload] --> K
+    K --> M[Rows with predicted_column]
+```
 
-### Step 1: Clone the repository
+## Technology stack
+
+### Tech stack flow
+
+![MongoDB to Python · imbalanced-learn to XGBoost · S3 to FastAPI](docs/tech-stack-flow.svg)
+
+## Engineering design decisions
+
+### Engineering decisions
+
+| Component | Why it matters |
+| --- | --- |
+| [Feature preparation](sensor/components/data_transformation.py) | Fit preprocessing on the training split and apply it to both splits. SMOTE-Tomek balances training rows while the test set retains its observed class distribution. |
+| [Training](sensor/components/model_trainer.py) | Check training F1 and the gap between training and test scores before promoting a candidate to evaluation. |
+| [Model resolution](sensor/ml/model/estimator.py) | Load preprocessing and classifier together from the latest numeric model directory. Map predicted values back to `pos` and `neg`. |
+
+Resampling happens on the training split so the holdout retains its original class distribution. Report positive-class recall and false positives together to show the maintenance consequences.
+
+## Getting started
+
+### Run the API locally
+
+From the repository root, use a Python 3.8 environment matching the [Dockerfile](Dockerfile). The upload route requires `python-multipart` in addition to the listed dependencies.
+
 ```bash
-git clone https://github.com/ShubhamGupta19/Faulty-Sensor-Detection.git
-```
-
-### Step 2- Create a conda environment after opening the repository
-
-```bash
-conda create -n sensor python=3.7.6 -y
-```
-
-```bash
-conda activate sensor
-```
-
-### Step 3 - Install the requirements
-```bash
-pip install -r requirements.txt
-```
-
-### Step 4 - Export the environment variable
-```bash
-export AWS_ACCESS_KEY_ID=<AWS_ACCESS_KEY_ID>
-
-export AWS_SECRET_ACCESS_KEY=<AWS_SECRET_ACCESS_KEY>
-
-export AWS_DEFAULT_REGION=<AWS_DEFAULT_REGION>
-
-export MONGODB_URL="mongodb+srv://<username>:<password>@sensortopic.fulcw0i.mongodb.net/?retryWrites=true&w=majority"
-
-```
-
-### Step 5 - Run the application server
-```bash
-python app.py
-```
-
-### Step 6. Train application
-```bash
-http://localhost:8080/train
-
-```
-
-### Step 7. Prediction application
-```bash
-http://localhost:8080/predict
-
-```
-
-## Run locally
-
-1. Check if the Dockerfile is available in the project directory
-
-2. Build the Docker image
-```
-docker build --build-arg AWS_ACCESS_KEY_ID=<AWS_ACCESS_KEY_ID> --build-arg AWS_SECRET_ACCESS_KEY=<AWS_SECRET_ACCESS_KEY> --build-arg AWS_DEFAULT_REGION=<AWS_DEFAULT_REGION> --build-arg MONGODB_URL=<MONGODB_URL> . 
-
-```
-
-3. Run the Docker image
-```
-docker run -d -p 8080:8080 <IMAGE_NAME>
-```
-
-To run the project  first execute the below commmand.
-MONGO DB URL: 
-```
-mongodb+srv://user1:mypassword@sensortopic.fulcw0i.mongodb.net/?retryWrites=true&w=majority
-```
-windows user
-
-```
-MONGO_DB_URL=mongodb+srv://user1:mypassword@sensortopic.fulcw0i.mongodb.net/?retryWrites=true&w=majority
-```
-
-Linux user
-
-```
-export MONGO_DB_URL=mongodb+srv://user1:mypassword@sensortopic.fulcw0i.mongodb.net/?retryWrites=true&w=majority
-```
-
-then run 
-```
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt python-multipart
 python main.py
 ```
+
+Open [the API docs](http://localhost:8080/docs). To check that the server is responding without launching training, request the OpenAPI schema.
+
+```bash
+curl -fsS http://localhost:8080/openapi.json
+```
+
+#### Train a model
+
+Before starting the service for training, set `MONGO_DB_URL` in your shell to a TLS-enabled MongoDB connection. The [data reader](sensor/data_access/sensor_data.py) reads `sensordata.fromkafkatopic` directly. Load sensor documents matching the schema, including the `class` label.
+
+Configure your own [training bucket](sensor/constant/s3_bucket.py), install the AWS CLI, and supply credentials with access to the target prefixes. The pipeline attempts to sync artifacts even on a failed run.
+
+```bash
+curl -sS http://localhost:8080/train
+```
+
+Check the response body and the latest `saved_models/<timestamp>/model.pkl` before scoring.
+
+#### Score a CSV
+
+Use feature columns in training order, excluding the target and dropped columns. The current route expects a multipart file in a GET request. Use curl because some clients reject GET bodies.
+
+```bash
+curl -sS -X GET -F 'file=@readings.csv' http://localhost:8080/predict
+```
+
+Expect the original rows with a new `predicted_column` rendered as HTML table markup. If the response says `Model is not available`, train a model or restore a trusted model directory locally.
+
+## Limitations and future enhancements
+
+### Trade-offs
+
+For maintenance decisions, evaluate missed APS faults and unnecessary inspections separately. A single aggregate score can hide both costs.
