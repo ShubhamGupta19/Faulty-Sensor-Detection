@@ -6,6 +6,12 @@
 
 [Training pipeline](sensor/pipeline/training_pipeline.py) · [Sensor schema](config/schema.yaml) · [API](main.py)
 
+[Example](#try-the-example) · [Architecture](#from-sensor-readings-to-predictions) · [Setup](#run-the-api-locally) · [Trade-offs](#trade-offs)
+
+## Try the example
+
+Score a CSV that follows the linked sensor schema. Expect one prediction per input row in the HTML result table.
+
 ## From sensor readings to predictions
 
 ```mermaid
@@ -75,3 +81,7 @@ Expect the original rows with a new `predicted_column` rendered as HTML table ma
 ## Reading the results
 
 A false positive flags an unrelated fault for APS inspection. A false negative misses an APS fault. Review per-class recall and false positives alongside F1 when comparing runs. Recompute older scores on the untouched test split before comparing them with this version.
+
+## Trade-offs
+
+For maintenance decisions, evaluate missed APS faults and unnecessary inspections separately. A single aggregate score can hide both costs.
