@@ -8,6 +8,10 @@
 
 [Example](#try-the-example) · [Architecture](#from-sensor-readings-to-predictions) · [Setup](#run-the-api-locally) · [Trade-offs](#trade-offs)
 
+## Tech stack flow
+
+![MongoDB to Python · imbalanced-learn to XGBoost · S3 to FastAPI](docs/tech-stack-flow.svg)
+
 ## Try the example
 
 Score a CSV that follows the linked sensor schema. Expect one prediction per input row in the HTML result table.
