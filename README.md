@@ -8,15 +8,13 @@
 
 [Example](#try-the-example) · [Architecture](#from-sensor-readings-to-predictions) · [Setup](#run-the-api-locally) · [Trade-offs](#trade-offs)
 
-## Tech stack flow
-
-![MongoDB to Python · imbalanced-learn to XGBoost · S3 to FastAPI](docs/tech-stack-flow.svg)
-
 ## Try the example
 
 Score a CSV that follows the linked sensor schema. Expect one prediction per input row in the HTML result table.
 
-## From sensor readings to predictions
+## System architecture
+
+### From sensor readings to predictions
 
 ```mermaid
 flowchart TD
@@ -35,6 +33,10 @@ flowchart TD
     K --> M[Rows with predicted_column]
 ```
 
+## Tech stack flow
+
+![MongoDB to Python · imbalanced-learn to XGBoost · S3 to FastAPI](docs/tech-stack-flow.svg)
+
 ## Engineering decisions
 
 | Component | Why it matters |
@@ -42,6 +44,8 @@ flowchart TD
 | [Feature preparation](sensor/components/data_transformation.py) | Fit preprocessing on the training split and apply it to both splits. SMOTE-Tomek balances training rows while the test set retains its observed class distribution. |
 | [Training](sensor/components/model_trainer.py) | Check training F1 and the gap between training and test scores before promoting a candidate to evaluation. |
 | [Model resolution](sensor/ml/model/estimator.py) | Load preprocessing and classifier together from the latest numeric model directory. Map predicted values back to `pos` and `neg`. |
+
+Resampling happens on the training split so the holdout retains its original class distribution. Report positive-class recall and false positives together to show the maintenance consequences.
 
 ## Run the API locally
 
